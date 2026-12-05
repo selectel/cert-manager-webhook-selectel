@@ -143,6 +143,12 @@ func (d *DNSProvider) CleanUp(zoneName, fqdn, value string) error {
 		return fmt.Errorf("get zone by name: %w", err)
 	}
 	rrset, err := internal.GetRrsetByNameAndType(ctx, d.dnsClient, zone.ID, fqdn, string(domainsV2.TXT))
+	// Nothing to delete: the record is already gone. Returning an error here
+	// leaves the challenge finalizer in place, and cert-manager retries the
+	// cleanup forever without ever releasing the Challenge object.
+	if errors.Is(err, internal.ErrRrsetNotFound) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("get rrset by name and type: %w", err)
 	}
